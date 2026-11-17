@@ -1,0 +1,15 @@
+/build/
+/snapshots/
+target/
+.DS_Store
+mise.local.toml
+
+# design notes, kept out of the repository
+/.scratch/
+/GLOSSARY.md
+/docs/adr/
+/docs/architecture.md
+/docs/later.md
+/docs/launcher-mockups.html
+/docs/launcher-visual-spec.md
+/docs/spike.md
