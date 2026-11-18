@@ -6,3 +6,4 @@ pub mod grid;
 pub mod splash;
 pub mod text;
 pub mod theme;
+pub mod wire;

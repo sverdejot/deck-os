@@ -1,0 +1,17 @@
+{
+  "crc": [["123456789", "29b1"], ["", "ffff"]],
+  "lines": [
+    {"name": "plain", "line": "0\tsys\tping\t{}", "ok": true, "seq": 0, "channel": "sys", "verb": "ping", "body": {}},
+    {"name": "utf8 and escapes", "line": "7\tmacro-pad\tset\t{\"id\":\"b\",\"props\":{\"title\":\"a\\tb ñ …\"}}", "ok": true, "seq": 7, "channel": "macro-pad", "verb": "set", "body": {"id": "b", "props": {"title": "a\tb ñ …"}}},
+    {"name": "last sequence", "line": "4294967295\ta\tev\tnull", "ok": true, "seq": 4294967295, "channel": "a", "verb": "ev", "body": null},
+    {"name": "sequence overflow", "line": "4294967296\ta\tev\t{}", "ok": false},
+    {"name": "bad crc", "line": "0\tsys\tping\t{}", "crc": "0000", "ok": false},
+    {"name": "missing field", "line": "0\tsys\tping", "ok": false},
+    {"name": "empty channel", "line": "0\t\tping\t{}", "ok": false},
+    {"name": "not json", "line": "0\tsys\tping\t{oops", "ok": false},
+    {"name": "boot rom noise", "raw": "ESP-ROM:esp32s3-20210327", "ok": false},
+    {"name": "agent-deck hello", "raw": "H", "ok": false},
+    {"name": "longest", "pad": 4096, "ok": true},
+    {"name": "too long", "pad": 4097, "ok": false}
+  ]
+}
