@@ -3,7 +3,9 @@
 
 pub mod gfx;
 pub mod grid;
+pub mod scene;
 pub mod splash;
 pub mod text;
 pub mod theme;
+pub mod widgets;
 pub mod wire;
