@@ -3,6 +3,7 @@
 
 pub mod gfx;
 pub mod grid;
+pub mod os;
 pub mod scene;
 pub mod splash;
 pub mod text;
