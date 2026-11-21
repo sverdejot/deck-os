@@ -1,0 +1,18 @@
+[package]
+name = "deck-sim"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Desktop simulator of the deck: the firmware's UI crate behind a TCP link"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+default = ["window"]
+window = ["dep:minifb"]
+
+[dependencies]
+deck-ui = { path = "../deck-ui" }
+png = "0.18.1"
+serde_json = "1"
+minifb = { version = "0.28", optional = true }
