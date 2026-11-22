@@ -1,0 +1,41 @@
+[package]
+name = "deck-os"
+version = "0.1.0"
+edition = "2021"
+resolver = "2"
+rust-version = "1.88"
+description = "deck-os firmware for the SenseCAP Indicator D1 (ESP32-S3)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "deck-os"
+harness = false
+
+[profile.release]
+opt-level = 3
+debug = true
+codegen-units = 1
+lto = "fat"
+
+[profile.dev]
+debug = true
+opt-level = "s"
+
+# the esp-idf-* stack moves in lockstep: pinned exactly
+[dependencies]
+deck-ui = { path = "../crates/deck-ui" }
+serde_json = "1"
+esp-idf-svc = "=0.53.0"
+esp32-nimble = "=0.13.0"
+log = "0.4.35"
+anyhow = "1.0.100"
+
+[build-dependencies]
+embuild = "=0.33.7"
+
+[package.metadata.esp-idf-sys]
+extra_components = [{ bindings_header = "src/bindings.h", bindings_module = "ext" }]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
