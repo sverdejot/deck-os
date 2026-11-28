@@ -1,0 +1,87 @@
+# Profiles of the macro-pad. This one is the expanded Control Strip of the MacBook Pro's Touch Bar.
+#
+# An action is one of: media = "play", keys = "cmd+t", open = "Safari" (an app, a file or a URL),
+# shell = "…" or webhook = { url = "…" }. Media and keys need the Accessibility permission.
+# `confirm = true` asks first. A profile with `when = { app = "bundle.id" }` comes on with that Mac
+# app in front; the side button goes through the one that is on and the `pinned` ones.
+
+[[profile]]
+name = "control strip"
+
+[[profile.button]]
+label  = "previous"
+icon   = "<<"
+accent = "blue"
+action = { media = "previous" }
+
+[[profile.button]]
+label  = "play"
+icon   = "||"
+accent = "green"
+action = { media = "play" }
+
+[[profile.button]]
+label  = "next"
+icon   = ">>"
+accent = "blue"
+action = { media = "next" }
+
+[[profile.button]]
+label  = "mute"
+icon   = "M"
+accent = "orange"
+action = { media = "mute" }
+
+[[profile.button]]
+label  = "vol -"
+icon   = "-"
+accent = "yellow"
+action = { media = "volume-down" }
+
+[[profile.button]]
+label  = "vol +"
+icon   = "+"
+accent = "yellow"
+action = { media = "volume-up" }
+
+[[profile.button]]
+label  = "bright -"
+icon   = "-"
+accent = "purple"
+action = { media = "brightness-down" }
+
+[[profile.button]]
+label  = "bright +"
+icon   = "+"
+accent = "purple"
+action = { media = "brightness-up" }
+
+[[profile.button]]
+label  = "mission"
+icon   = "MC"
+accent = "blue"
+action = { open = "Mission Control" }
+
+[[profile.button]]
+label  = "keys -"
+icon   = "-"
+accent = "purple"
+action = { media = "keyboard-light-down" }
+
+[[profile.button]]
+label  = "keys +"
+icon   = "+"
+accent = "purple"
+action = { media = "keyboard-light-up" }
+
+[[profile.button]]
+label  = "apps"
+icon   = "A"
+accent = "blue"
+action = { open = "Apps" }
+
+[[profile.button]]
+label  = "siri"
+icon   = "S"
+accent = "green"
+action = { open = "Siri" }

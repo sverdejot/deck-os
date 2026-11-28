@@ -1,0 +1,19 @@
+api         = 1
+id          = "macro-pad"
+name        = "macro-pad"
+short_name  = "macro-pad"
+description = "Buttons for the active Mac app"
+version     = "dev"
+accent      = "blue"
+icon        = "icon.png"
+monogram    = "M"
+command     = ["./macro-pad"]
+lifecycle   = "always"
+button      = "event"
+home_after  = "30s"
+
+[[settings]]
+id      = "shell_timeout"
+type    = "number"
+name    = "Shell timeout (s)"
+default = 30

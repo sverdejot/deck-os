@@ -1,0 +1,8 @@
+# deckd.toml — order of the launcher's tiles, and per-app settings
+order = ["agent-deck", "macro-pad"]
+
+[apps.agent-deck]
+attention = true
+
+[apps.macro-pad.settings]
+shell_timeout = 30
