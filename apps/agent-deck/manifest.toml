@@ -1,0 +1,13 @@
+api         = 1
+id          = "agent-deck"
+name        = "agent-deck"
+short_name  = "agentdeck"
+description = "Your Claude Code sessions: see which one needs you, answer it, bring it to the front"
+version     = "dev"
+accent      = "terracotta"
+icon        = "icon.png"
+monogram    = "A"
+command     = ["./agent-deck"]
+lifecycle   = "always"
+button      = "event"
+home_after  = "60s"
