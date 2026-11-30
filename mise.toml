@@ -1,0 +1,86 @@
+# Toolchain and tasks of deck-os. Rust is not managed here: rustup reads each rust-toolchain.toml.
+#
+#   mise install && mise run setup    tools and the Xtensa toolchain (firmware only)
+#   mise run sim                      simulator + deckd with sample data
+#   mise run fw:flash                 flash the deck
+
+[settings]
+lockfile = true
+
+[tools]
+go = "1.27.3"
+"cargo:espup" = "0.19.0"
+"cargo:espflash" = "4.7.0"
+"cargo:ldproxy" = "0.3.5"
+
+[env]
+ESPFLASH_PORT = "{{ exec(command='ls /dev/cu.usbserial-* 2>/dev/null | head -1') }}"
+_.source = { path = "firmware/.espup/export-esp.sh", tools = true }
+
+[vars]
+esp_toolchain = "1.98.1.0"
+
+[tasks.setup]
+description = "Install the pinned Xtensa Rust toolchain"
+run = "espup install --toolchain-version {{vars.esp_toolchain}} --targets esp32s3 --export-file firmware/.espup/export-esp.sh"
+
+[tasks.build]
+description = "Build deckd, the simulator and the apps into build/"
+run = [
+  "go build -o build/deckd ./host/cmd/deckd",
+  "cargo build --release --manifest-path crates/deck-sim/Cargo.toml",
+  "for a in macro-pad agent-deck; do mkdir -p build/config/apps/$a && go build -o build/config/apps/$a/$a ./apps/$a && cp apps/$a/manifest.toml apps/$a/icon.png build/config/apps/$a/; done",
+  "for f in deckd.toml macro-pad.toml; do [ -f build/config/$f ] || cp examples/$f build/config/; done",
+]
+
+[tasks.sim]
+description = "Simulator window with deckd and the apps on sample data (they act on nothing)"
+depends = ["build"]
+run = '''
+crates/deck-sim/target/release/deck-sim & sim=$!
+trap 'kill $sim 2>/dev/null' EXIT
+build/deckd run -sim 127.0.0.1:7070 -simulate -config build/config -data build/data
+'''
+
+[tasks."deck:sim"]
+description = "The real deck with sample data (the apps act on nothing)"
+depends = ["build"]
+run = "build/deckd run -transport usb -simulate -config build/config -data build/data"
+
+[tasks.install]
+description = "Install deckd and the apps for this user (does not start deckd: deckd install does)"
+run = "scripts/package.sh dev build/deck-os.tar.gz && mkdir -p ~/.local/share/deck-os/app && tar -xzf build/deck-os.tar.gz -C ~/.local/share/deck-os/app && mkdir -p ~/.local/bin && ln -sf ~/.local/share/deck-os/app/deckd ~/.local/bin/deckd"
+
+[tasks."fw:build"]
+description = "Build the firmware"
+dir = "firmware"
+run = "cargo build --release"
+
+[tasks."fw:flash"]
+description = "Build and flash the firmware (stop deckd or agent-deck first: they hold the port)"
+dir = "firmware"
+run = "cargo run --release"
+
+[tasks.snapshots]
+description = "Draw every screen with the simulator: build/snapshots/*.png"
+depends = ["build"]
+run = "scripts/snapshots.sh build/snapshots"
+
+[tasks.test]
+description = "Everything that runs without hardware"
+depends = ["build"]
+run = ["go test ./...", "cargo test --manifest-path crates/deck-ui/Cargo.toml"]
+
+[tasks.lint]
+description = "Formatting and lints, firmware included"
+run = [
+  'test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)',
+  "go vet ./...",
+  "cd crates/deck-ui && cargo fmt --check && cargo clippy --all-targets -- -D warnings",
+  "cd crates/deck-sim && cargo fmt --check && cargo clippy --release -- -D warnings",
+  "cd firmware && cargo fmt --check && cargo clippy --release -- -D warnings",
+]
+
+[tasks.check]
+description = "Everything CI runs"
+depends = ["lint", "test"]
