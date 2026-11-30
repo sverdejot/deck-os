@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>deck-os flasher</title>
+  <meta name="description" content="Flash the deck-os firmware onto the deck from the browser.">
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.4.0/dist/web/install-button.js?module"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #1d2021;
+      --fg: #ebdbb2;
+      --muted: #a89984;
+      --accent: #8ec07c;
+      --card: #282828;
+      --line: #504945;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+      background: var(--bg);
+      color: var(--fg);
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main { width: 100%; max-width: 560px; }
+    h1 { margin: 0 0 4px; font-size: 1.75rem; letter-spacing: -0.01em; }
+    .version { color: var(--muted); font-size: 0.9rem; margin: 0 0 20px; }
+    p { margin: 0 0 14px; }
+    a { color: var(--accent); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+      margin: 20px 0;
+    }
+    ol { margin: 0; padding-left: 20px; }
+    li { margin: 6px 0; }
+    code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fg); }
+    esp-web-install-button {
+      --esp-tools-button-color: var(--accent);
+      --esp-tools-button-text-color: #1d2021;
+      --esp-tools-button-border-radius: 8px;
+    }
+    .note { color: var(--muted); font-size: 0.9rem; }
+    [slot] { color: #fabd2f; }
+    h2 { margin: 36px 0 6px; font-size: 1.25rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>deck-os</h1>
+    <p class="version">Firmware v__VERSION__</p>
+    <p>
+      Firmware for the <strong>deck</strong>: a small touch screen on your desk that
+      launches and shows apps running on your Mac. The Mac side is <code>deckd</code>, from the same
+      <a href="https://github.com/sverdejot/deck-os">repository</a>.
+    </p>
+
+    <div class="card">
+      <ol>
+        <li>Connect the deck to this computer with a USB data cable.</li>
+        <li>Stop <code>deckd</code> (<code>deckd uninstall</code>) or <code>agent-deck</code> if they are running:
+          they hold the serial port.</li>
+        <li>Press <strong>Install</strong> and pick the deck's serial port
+          (<code>USB Serial</code> / <code>usbserial-…</code>).</li>
+      </ol>
+      <p style="margin: 18px 0 0;">
+        <esp-web-install-button manifest="manifest.json">
+          <span slot="unsupported">This browser can't flash devices. Use Chrome or Edge on desktop (Web Serial).</span>
+          <span slot="not-allowed">Web Serial needs a secure (https) page.</span>
+        </esp-web-install-button>
+      </p>
+    </div>
+
+    <p class="note">
+      Needs Chrome or Edge on desktop (Web Serial). The image is written at offset 0 and
+      replaces whatever the deck had. Prefer the command line?
+      <code>espflash write-bin 0x0 deck-os-firmware_*.bin</code> with the file from the
+      <a href="https://github.com/sverdejot/deck-os/releases/latest">latest release</a>.
+    </p>
+  </main>
+</body>
+</html>
