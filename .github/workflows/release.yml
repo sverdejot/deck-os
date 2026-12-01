@@ -1,0 +1,205 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# Once CI passes on a push to main, semantic-release (.github/release/package.json) reads the Conventional Commits since the
+# last vX.Y.Z tag and, if any is releasable (feat, fix, perf, breaking), tags the next version and
+# publishes the GitHub Release with the changelog as its notes. The jobs below attach the Mac
+# packages, the merged firmware image and checksums.txt, and publish the web flasher (docs/flasher)
+# to GitHub Pages. Actions are pinned to commit SHAs (tag in the comment); semantic-release and its
+# preset are pinned in .github/release/package-lock.json.
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      created: ${{ steps.sr.outputs.created }}
+      tag: ${{ steps.sr.outputs.tag }}
+      version: ${{ steps.sr.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }} # the commit CI tested
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .github/release/package.json
+          cache: npm
+          cache-dependency-path: .github/release/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: .github/release
+      - name: semantic-release
+        id: sr
+        working-directory: .github/release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          npx semantic-release
+          tag=$(git tag --points-at HEAD --list 'v*' | head -1)
+          if [ -n "$tag" ]; then
+            { echo "created=true"; echo "tag=$tag"; echo "version=${tag#v}"; } >> "$GITHUB_OUTPUT"
+          fi
+
+  host:
+    name: host (darwin ${{ matrix.arch }})
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    runs-on: macos-latest # cgo with Apple frameworks
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        arch: [arm64, amd64]
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Package (deckd, the apps and the example configuration)
+        env:
+          CGO_ENABLED: "1"
+          GOOS: darwin
+          GOARCH: ${{ matrix.arch }}
+        run: scripts/package.sh "$VERSION" "deck-os_${VERSION}_darwin_${GOARCH}.tar.gz"
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "deck-os_${VERSION}_darwin_${{ matrix.arch }}.tar.gz" --clobber
+
+  firmware:
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      TAG: ${{ needs.release.outputs.tag }}
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+      - name: Tool versions from mise.toml
+        id: v
+        working-directory: .
+        run: |
+          echo "esp=$(sed -n 's/^esp_toolchain = "\(.*\)"/\1/p' mise.toml)" >> "$GITHUB_OUTPUT"
+          echo "espflash=$(sed -n 's/^"cargo:espflash" = "\(.*\)"/\1/p' mise.toml)" >> "$GITHUB_OUTPUT"
+      - uses: esp-rs/xtensa-toolchain@ec6d36527049a7f4fb2cb0c1a644668c1bb8a2a4 # v1.7.0
+        with:
+          default: true
+          buildtargets: esp32s3
+          version: ${{ steps.v.outputs.esp }}
+          ldproxy: true
+      - name: Cache ESP-IDF and build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            firmware/.embuild
+            firmware/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: firmware-${{ runner.os }}-${{ steps.v.outputs.esp }}-${{ hashFiles('firmware/Cargo.lock', 'firmware/sdkconfig.defaults', 'firmware/.cargo/config.toml') }}
+          restore-keys: firmware-${{ runner.os }}-${{ steps.v.outputs.esp }}-
+      - run: cargo build --release --locked
+        env:
+          DECK_VERSION: ${{ env.VERSION }}
+      - name: Install espflash ${{ steps.v.outputs.espflash }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ESPFLASH: ${{ steps.v.outputs.espflash }}
+        run: |
+          gh release download "v${ESPFLASH}" --repo esp-rs/espflash \
+            --pattern espflash-x86_64-unknown-linux-musl.zip --dir "$RUNNER_TEMP"
+          unzip -o "$RUNNER_TEMP/espflash-x86_64-unknown-linux-musl.zip" -d "$RUNNER_TEMP/espflash"
+          chmod +x "$RUNNER_TEMP/espflash/espflash"
+          echo "$RUNNER_TEMP/espflash" >> "$GITHUB_PATH"
+      - name: Merged image (bootloader + partition table + app, flash at 0x0)
+        run: |
+          espflash --version
+          espflash save-image --skip-update-check --chip esp32s3 --merge --skip-padding --flash-size 8mb \
+            --partition-table partitions.csv target/xtensa-esp32s3-espidf/release/deck-os "deck-os-firmware_${VERSION}_esp32s3.bin"
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "deck-os-firmware_${VERSION}_esp32s3.bin" --clobber
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware
+          path: firmware/deck-os-firmware_${{ env.VERSION }}_esp32s3.bin
+          if-no-files-found: error
+
+  checksums:
+    needs: [release, host, firmware]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: checksums.txt
+        run: |
+          mkdir "$RUNNER_TEMP/assets" && cd "$RUNNER_TEMP/assets"
+          gh release download "$TAG" --pattern 'deck-os*'
+          sha256sum deck-os* | tee checksums.txt
+          gh release upload "$TAG" checksums.txt --clobber
+
+  pages:
+    needs: [release, firmware]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+      - name: Assemble the site
+        run: |
+          mkdir -p _site
+          cp docs/flasher/index.html docs/flasher/manifest.json _site/
+          sed -i "s/__VERSION__/${VERSION}/g" _site/index.html _site/manifest.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: firmware
+          path: _site
+      - name: Check the manifest points at the image
+        run: |
+          jq -e . _site/manifest.json
+          test -f "_site/$(jq -r '.builds[0].parts[0].path' _site/manifest.json)"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

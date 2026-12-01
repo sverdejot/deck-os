@@ -1,0 +1,19 @@
+{
+  "name": "deck-os-release",
+  "private": true,
+  "description": "semantic-release for deck-os. Run by .github/workflows/release.yml.",
+  "engines": { "node": "24.22.2" },
+  "devDependencies": {
+    "semantic-release": "25.0.9",
+    "conventional-changelog-conventionalcommits": "9.3.1"
+  },
+  "release": {
+    "branches": ["main"],
+    "tagFormat": "v${version}",
+    "plugins": [
+      ["@semantic-release/commit-analyzer", { "preset": "conventionalcommits" }],
+      ["@semantic-release/release-notes-generator", { "preset": "conventionalcommits" }],
+      ["@semantic-release/github", { "successComment": false, "failComment": false, "releasedLabels": false }]
+    ]
+  }
+}
